@@ -7,12 +7,9 @@ A mobile English learning app for Android built with React + Capacitor. Practice
 ## Screenshots
 
 <p align="center">
-  <img src="media/photo_2026-05-03_15-20-20.jpg" width="22%" alt="Home screen"/>
-  <img src="media/photo_2026-05-03_15-20-12.jpg" width="22%" alt="Learning plan"/>
-  <img src="media/photo_2026-05-03_15-20-06.jpg" width="22%" alt="Vocabulary"/>
-  <img src="media/photo_2026-05-03_15-19-27.jpg" width="22%" alt="Conversation"/>
-  <img src="media/photo_2026-05-03_15-19-57.jpg" width="22%" alt="Lesson summary"/>
-  <img src="media/photo_2026-05-03_15-39-00.jpg" width="22%" alt="Lesson summary"/>
+  <img src="media/menu.jpg" width="22%" alt="Home screen"/>
+  <img src="media/conversation.jpg" width="22%" alt="Learning plan"/>
+  <img src="media/reminds.jpg" width="22%" alt="Reminders"/>
 </p>
 
 ---
@@ -22,7 +19,7 @@ A mobile English learning app for Android built with React + Capacitor. Practice
 - **Voice conversation** — hold the mic button to speak, release to send; AI responds with voice
 - **AI corrections** — major grammar errors are corrected gently during the lesson
 - **3-month curriculum** — 10 units × 6 lessons × 5 words = 300 B1–B2 vocabulary words with spaced repetition
-- **Free practice** — open-ended conversation on any topic without a fixed curriculum
+- **Notification reminders** — configurable daily/weekly reminders to keep your streak going
 - **Progress tracking** — session history, streak counter, corrections to review
 - **Memory** — AI remembers what you discussed in the previous session on the same topic
 
@@ -146,16 +143,18 @@ Opens at `http://localhost:5173`. Voice recording works in Chrome/Edge (hold mic
 ```
 src/
   screens/
-    TopicSelect.jsx   # Home screen — topic picker + plan entry
+    TopicSelect.jsx   # Home screen — plan entry + navigation
     PlanSelect.jsx    # 3-month curriculum overview
     Lesson.jsx        # Vocabulary + conversation screen
     Summary.jsx       # Post-lesson feedback
     Progress.jsx      # Stats and history
+    Settings.jsx      # Notification reminder settings
   services/
-    groqService.js        # Groq API — chat + Whisper transcription
-    speechService.js      # MediaRecorder + Web Speech API + TTS
-    curriculumService.js  # 60-lesson curriculum + progress
-    progressService.js    # Session history (localStorage)
+    groqService.js          # Groq API — chat + Whisper transcription
+    speechService.js        # MediaRecorder + Web Speech API + TTS
+    curriculumService.js    # 60-lesson curriculum + progress
+    progressService.js      # Session history (localStorage)
+    notificationService.js  # Local notification scheduling
   components/
     VoiceButton.jsx   # Hold-to-speak mic button
     VocabBlock.jsx    # Vocabulary card list

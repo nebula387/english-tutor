@@ -11,6 +11,7 @@ import VoiceButton from '../components/VoiceButton'
 import '../styles/Lesson.css'
 
 const STOP_PHRASES = ['stop', 'finish', 'end lesson', 'end', "that's all"]
+const MIN_DIALOG_TURNS = 20
 const isSessionEnd = (t) => t.includes('🎉') || t.toLowerCase().includes('great session')
 const isNative = Capacitor.isNativePlatform()
 const GRACE_MS = 2000
@@ -123,19 +124,21 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
 
   const handleAiReply = useCallback(async (userText) => {
     const isStop = STOP_PHRASES.some(p => userText.toLowerCase().trim().includes(p))
+    const userTurns = history.filter(m => m.role === 'user').length
     setAiThinking(true)
     aiThinkingRef.current = true
     try {
       const reply = isStop
         ? await requestSummary(history, topic.label, vocabContext)
-        : await sendMessage(history, userText, topic.label, vocabContext)
+        : await sendMessage(history, userText, topic.label, vocabContext, userTurns)
       addMessage('assistant', reply)
       speakAndUnlock(reply)
-      if (isStop || isSessionEnd(reply)) {
+      const canAutoEnd = userTurns >= MIN_DIALOG_TURNS
+      if (isStop || (canAutoEnd && isSessionEnd(reply))) {
         setTimeout(() => onEnd({ topic, history, summary: reply }), 600)
       }
-    } catch {
-      setError('Network error. Try again.')
+    } catch (e) {
+      setError(`Error: ${e.message}`)
     } finally {
       setAiThinking(false)
       aiThinkingRef.current = false
@@ -281,8 +284,8 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
       setMessages([{ role: 'assistant', content: firstQ, id: Date.now() }])
       setHistory([{ role: 'assistant', content: firstQ }])
       speakAndUnlock(firstQ)
-    } catch {
-      setError('Failed to start lesson.')
+    } catch (e) {
+      setError(`Failed to start lesson: ${e.message}`)
     } finally {
       setAiThinking(false)
       aiThinkingRef.current = false

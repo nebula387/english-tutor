@@ -12,11 +12,12 @@ LESSON FORMAT — follow this every turn:
 
 Keep the whole response under 5 sentences. Be encouraging and natural.
 
-After 12-15 student replies, or when the student says "stop" / "finish" / "end":
+Only after AT LEAST 20 student replies (NEVER before), or when the student says "stop" / "finish" / "end":
 Write "🎉 Great session!" then give:
 - 2-3 sentences about what was discussed
 - Up to 3 key corrections from the whole conversation (format: ✏️ "..." → "...")
-- One encouraging closing sentence.`
+- One encouraging closing sentence.
+If the student has replied fewer than 20 times — keep asking follow-up questions, do NOT write 🎉 or wrap up.`
 
 const VOCAB_PROMPT = `You are an English tutor. Generate a vocabulary reference for the topic "{TOPIC}".
 List exactly 6 useful words or phrases.
@@ -25,6 +26,7 @@ No introduction, no closing sentence. Just the 6 lines.`
 
 async function callGroq(messages, { temperature = 0.8, max_tokens = 500 } = {}) {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY
+  if (!apiKey) throw new Error('API key missing (VITE_GROQ_API_KEY)')
   const response = await fetch(GROQ_API_URL, {
     method: 'POST',
     headers: {
@@ -33,7 +35,11 @@ async function callGroq(messages, { temperature = 0.8, max_tokens = 500 } = {}) 
     },
     body: JSON.stringify({ model: MODEL, messages, temperature, max_tokens }),
   })
-  if (!response.ok) throw new Error(`Groq API error ${response.status}`)
+  if (!response.ok) {
+    let detail = ''
+    try { detail = (await response.json()).error?.message || '' } catch {}
+    throw new Error(`Groq ${response.status}: ${detail || response.statusText}`)
+  }
   const data = await response.json()
   return data.choices[0].message.content
 }
@@ -53,9 +59,12 @@ export function startLesson(topic, previousSummary = null, vocabContext = '') {
   ], { temperature: 0.8, max_tokens: 200 })
 }
 
-export function sendMessage(history, userMessage, topic, vocabContext = '') {
+export function sendMessage(history, userMessage, topic, vocabContext = '', userTurnCount = 0) {
+  const turnNote = userTurnCount < 19
+    ? `\n\n[Student reply #${userTurnCount + 1} — do NOT end the session, keep asking questions]`
+    : `\n\n[Student reply #${userTurnCount + 1}]`
   return callGroq([
-    { role: 'system', content: `${SYSTEM_PROMPT}\n\nTopic: ${topic}${vocabContext}` },
+    { role: 'system', content: `${SYSTEM_PROMPT}\n\nTopic: ${topic}${vocabContext}${turnNote}` },
     ...history,
     { role: 'user', content: userMessage },
   ], { temperature: 0.8, max_tokens: 350 })
