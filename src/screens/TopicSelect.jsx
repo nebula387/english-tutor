@@ -3,24 +3,7 @@ import { getProgress, relativeDate } from '../services/progressService'
 import { getCurrentLesson, getPlanStats } from '../services/curriculumService'
 import '../styles/TopicSelect.css'
 
-const TOPICS = [
-  {
-    id: 'tourism',
-    label: 'Tourism & Hobbies',
-    emoji: '✈️',
-    description: 'Travel, sightseeing, free time activities',
-    color: '#4CAF50',
-  },
-  {
-    id: 'programming',
-    label: 'Programming & AI',
-    emoji: '💻',
-    description: 'Software development, machine learning, tech',
-    color: '#2196F3',
-  },
-]
-
-export default function TopicSelect({ onSelect, onProgress, onPlan }) {
+export default function TopicSelect({ onSelect, onProgress, onPlan, onSettings }) {
   const stats = useMemo(() => getProgress(), [])
   const planStats = useMemo(() => getPlanStats(), [])
   const currentLesson = useMemo(() => getCurrentLesson(), [])
@@ -30,7 +13,7 @@ export default function TopicSelect({ onSelect, onProgress, onPlan }) {
       <div className="topic-header">
         <div className="topic-logo">🗣️</div>
         <h1>English Tutor</h1>
-        <p className="topic-subtitle">Choose a topic to practice</p>
+        <p className="topic-subtitle">Ready to practice?</p>
       </div>
 
       <button className="plan-entry-card" onClick={onPlan}>
@@ -53,37 +36,6 @@ export default function TopicSelect({ onSelect, onProgress, onPlan }) {
         </div>
       </button>
 
-      <div className="topic-section-label">Free Practice</div>
-
-      <div className="topic-cards">
-        {TOPICS.map((topic) => {
-          const t = stats.byTopic[topic.id]
-          return (
-            <button
-              key={topic.id}
-              className="topic-card"
-              style={{ '--card-color': topic.color }}
-              onClick={() => onSelect(topic)}
-            >
-              <div className="topic-card-top">
-                <span className="topic-emoji">{topic.emoji}</span>
-                {t && (
-                  <span className="topic-progress-badge">
-                    {t.count} {t.count === 1 ? 'lesson' : 'lessons'}
-                  </span>
-                )}
-                {!t && <span className="topic-progress-badge topic-badge--new">New</span>}
-              </div>
-              <span className="topic-name">{topic.label}</span>
-              <span className="topic-desc">{topic.description}</span>
-              {t?.lastDate && (
-                <span className="topic-last-date">Last: {relativeDate(t.lastDate)}</span>
-              )}
-            </button>
-          )
-        })}
-      </div>
-
       {stats.totalSessions > 0 && (
         <button className="progress-nav-btn" onClick={onProgress}>
           <span>📊</span>
@@ -94,11 +46,10 @@ export default function TopicSelect({ onSelect, onProgress, onPlan }) {
         </button>
       )}
 
-      <p className="topic-hint">
-        You'll learn vocabulary, then have a conversation in English.
-        <br />
-        Errors are corrected gently at the end only.
-      </p>
+      <button className="settings-nav-btn" onClick={onSettings}>
+        <span>⚙️</span>
+        <span>Settings</span>
+      </button>
     </div>
   )
 }

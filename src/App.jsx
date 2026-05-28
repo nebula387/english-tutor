@@ -4,6 +4,7 @@ import Lesson from './screens/Lesson'
 import Summary from './screens/Summary'
 import Progress from './screens/Progress'
 import PlanSelect from './screens/PlanSelect'
+import Settings from './screens/Settings'
 import { saveSession } from './services/progressService'
 import { completeLesson } from './services/curriculumService'
 
@@ -48,6 +49,7 @@ export default function App() {
           onSelect={handleTopicSelect}
           onProgress={() => setScreen('progress')}
           onPlan={() => setScreen('plan')}
+          onSettings={() => setScreen('settings')}
         />
       )}
       {screen === 'plan' && (
@@ -73,6 +75,9 @@ export default function App() {
       )}
       {screen === 'progress' && (
         <Progress onBack={() => setScreen(sessionData ? 'summary' : 'topic')} />
+      )}
+      {screen === 'settings' && (
+        <Settings onBack={() => setScreen('topic')} />
       )}
     </div>
   )

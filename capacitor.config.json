@@ -4,5 +4,15 @@
   "webDir": "dist",
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_launcher_foreground",
+      "iconColor": "#6366f1",
+      "sound": "default",
+      "channelId": "english_reminder",
+      "channelName": "Practice reminders",
+      "channelDescription": "Reminders to practice English"
+    }
   }
 }
