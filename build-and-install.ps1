@@ -3,7 +3,7 @@ $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
 $adb = "C:\Users\user\AppData\Local\Android\Sdk\platform-tools\adb.exe"
 
 Write-Host "Building web assets..." -ForegroundColor Cyan
-npx vite build
+npm run build
 if ($LASTEXITCODE -ne 0) { Write-Host "Vite build failed" -ForegroundColor Red; exit 1 }
 
 Write-Host "Syncing to Android..." -ForegroundColor Cyan

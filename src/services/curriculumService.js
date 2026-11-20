@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// 3-month English curriculum  B1→B2  (10 units × 6 lessons × 5 words = 300)
-// Words are common, practical, B1-B2 level — no rare vocabulary.
+// Optional word packs, A2–B1  (10 units × 6 packs × 5 words = 300)
+// Words are common, practical, max B1 level — no rare vocabulary.
 // Each lesson carries reviewWords (3-4 from the previous lesson) to
 // reinforce spaced repetition without any extra API calls.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ export const CURRICULUM = [
           w('tidy up',       'убирать/наводить порядок', 'Let\'s tidy up the kitchen after dinner.'),
           w('relax',         'расслабляться',        'I like to relax with a good book.'),
           w('exhausted',     'измотанный',           'After work I\'m completely exhausted.'),
-          w('unwind',        'расслабиться (снять стресс)', 'Music helps me unwind in the evening.'),
+          w('chill out',        'отдыхать, расслабляться', 'I like to chill out with music in the evening.'),
         ],
         reviewWords: [
           w('wake up', 'просыпаться'), w('rush', 'торопиться'), w('skip', 'пропускать'),
@@ -355,9 +355,9 @@ export const CURRICULUM = [
       },
       {
         id: 'u4l6', title: 'Shopping Habits',
-        topicHint: 'how and where you shop, preferences, impulsive buying',
+        topicHint: 'how and where you shop, preferences, buying things you do not need',
         newWords: [
-          w('impulsive',     'импульсивный',         'I sometimes make impulsive purchases.'),
+          w('shopping list',     'список покупок',         'I always take a shopping list to the supermarket.'),
           w('compare',       'сравнивать',           'I always compare prices before buying.'),
           w('essential',     'необходимый',          'Food and rent are essential expenses.'),
           w('luxury',        'роскошь / люксовый',   'A new car is a luxury for me right now.'),
@@ -451,7 +451,7 @@ export const CURRICULUM = [
           w('remote',        'удалённый (формат работы)', 'Remote work has many advantages.'),
           w('productive',    'продуктивный',         'I\'m more productive at home.'),
           w('distraction',   'отвлечение',           'Social media is my biggest distraction.'),
-          w('collaborate',   'сотрудничать',         'It\'s harder to collaborate online.'),
+          w('team',   'команда',         'I work in a small team.'),
           w('home office',   'домашний офис',        'I set up a proper home office last year.'),
         ],
         reviewWords: [
@@ -485,7 +485,7 @@ export const CURRICULUM = [
         newWords: [
           w('appointment',   'запись / приём (у врача)', 'I need to make an appointment.'),
           w('prescription',  'рецепт (врача)',       'The doctor gave me a prescription.'),
-          w('diagnose',      'ставить диагноз',      'They diagnosed him with pneumonia.'),
+          w('medicine',      'лекарство',      'Take this medicine twice a day.'),
           w('recover',       'поправляться',         'She fully recovered in two weeks.'),
           w('rest',          'отдыхать / покой',     'The doctor said I need to rest.'),
         ],
@@ -501,7 +501,7 @@ export const CURRICULUM = [
           w('sleep well',    'хорошо спать',         'I don\'t sleep well when I\'m stressed.'),
           w('energy',        'энергия',              'I don\'t have enough energy in the morning.'),
           w('mental health', 'психическое здоровье', 'Mental health is just as important as physical.'),
-          w('well-being',    'благополучие / самочувствие', 'Walking helps my overall well-being.'),
+          w('stay active',    'оставаться активным', 'I try to stay active every day.'),
         ],
         reviewWords: [
           w('recover', 'поправляться'), w('rest', 'отдыхать'), w('prescription', 'рецепт'),
@@ -514,11 +514,11 @@ export const CURRICULUM = [
           w('work out',      'тренироваться',        'I work out at the gym twice a week.'),
           w('warm up',       'разминаться',          'Always warm up before exercise.'),
           w('strength',      'сила / силовые тренировки', 'Strength training is good for your back.'),
-          w('stamina',       'выносливость',         'Running improves your stamina.'),
+          w('fit',       'в хорошей форме',         'I go running to stay fit.'),
           w('stretch',       'растягиваться',        'I stretch every morning to stay flexible.'),
         ],
         reviewWords: [
-          w('exercise', 'заниматься'), w('energy', 'энергия'), w('well-being', 'самочувствие'),
+          w('exercise', 'заниматься'), w('energy', 'энергия'), w('stay active', 'оставаться активным'),
         ],
       },
       {
@@ -532,7 +532,7 @@ export const CURRICULUM = [
           w('cheer up',      'подбодрить / поднять настроение', 'Let\'s go out — it\'ll cheer you up.'),
         ],
         reviewWords: [
-          w('work out', 'тренироваться'), w('stamina', 'выносливость'), w('stretch', 'растягиваться'),
+          w('work out', 'тренироваться'), w('fit', 'в хорошей форме'), w('stretch', 'растягиваться'),
         ],
       },
       {
@@ -542,7 +542,7 @@ export const CURRICULUM = [
           w('prevent',       'предотвращать',        'Regular check-ups can prevent serious illness.'),
           w('lifestyle',     'образ жизни',          'A healthy lifestyle includes good sleep.'),
           w('habit',         'привычка',              'Bad habits are hard to break.'),
-          w('moderate',      'умеренный',            'Everything in moderation is the key.'),
+          w('regularly',      'регулярно',            'I see my doctor regularly.'),
           w('check-up',      'медосмотр',            'I have a check-up every year.'),
         ],
         reviewWords: [
@@ -578,7 +578,7 @@ export const CURRICULUM = [
           w('download',      'скачивать',            'How long will it take to download?'),
           w('connection',    'подключение',          'My internet connection is very slow today.'),
           w('stream',        'стримить / смотреть онлайн', 'I stream movies instead of buying DVDs.'),
-          w('bandwidth',     'пропускная способность сети', 'Video calls need a lot of bandwidth.'),
+          w('Wi-Fi',     'вай-фай', 'The Wi-Fi in this café is really slow.'),
         ],
         reviewWords: [
           w('laptop', 'ноутбук'), w('charge', 'заряжать'), w('update', 'обновлять'),
@@ -631,7 +631,7 @@ export const CURRICULUM = [
         topicHint: 'artificial intelligence, automation, future of technology',
         newWords: [
           w('artificial intelligence', 'искусственный интеллект', 'Artificial intelligence is changing many industries.'),
-          w('automate',      'автоматизировать',     'Many simple tasks will be automated soon.'),
+          w('robot',      'робот',     'Robots can do many jobs in factories.'),
           w('smart device',  'умное устройство',     'Smart devices can control your whole home.'),
           w('digital',       'цифровой',             'We live in a digital world now.'),
           w('virtual',       'виртуальный',          'Virtual meetings have become very common.'),
@@ -652,13 +652,13 @@ export const CURRICULUM = [
         topicHint: 'planning holidays, choosing a destination, preparation',
         newWords: [
           w('destination',   'пункт назначения',     'Where is your dream destination?'),
-          w('itinerary',     'маршрут / план поездки', 'I planned a detailed itinerary.'),
+          w('suitcase',     'чемодан', 'I need to pack my suitcase tonight.'),
           w('visa',          'виза',                 'Do I need a visa to travel there?'),
           w('passport',      'паспорт',              'Make sure your passport is valid.'),
           w('currency',      'валюта',               'I need to exchange some currency.'),
         ],
         reviewWords: [
-          w('automate', 'автоматизировать'), w('virtual', 'виртуальный'), w('digital', 'цифровой'),
+          w('robot', 'робот'), w('virtual', 'виртуальный'), w('digital', 'цифровой'),
         ],
       },
       {
@@ -672,7 +672,7 @@ export const CURRICULUM = [
           w('departure',     'отправление',          'The departure lounge was very crowded.'),
         ],
         reviewWords: [
-          w('destination', 'пункт назначения'), w('visa', 'виза'), w('itinerary', 'маршрут'),
+          w('destination', 'пункт назначения'), w('visa', 'виза'), w('suitcase', 'чемодан'),
         ],
       },
       {
@@ -707,9 +707,9 @@ export const CURRICULUM = [
         id: 'u8l5', title: 'Travel Experiences',
         topicHint: 'memorable travel moments, cultural differences',
         newWords: [
-          w('culture shock', 'культурный шок',       'I had a bit of culture shock in Japan.'),
+          w('abroad', 'за границей',       'Have you ever lived abroad?'),
           w('customs',       'обычаи / таможня',     'Learning local customs is important.'),
-          w('breathtaking',  'захватывающий дух',    'The view from the top was breathtaking.'),
+          w('amazing',  'потрясающий',    'The view from the mountain was amazing.'),
           w('recommend',     'рекомендовать',        'I would highly recommend this place.'),
           w('unforgettable', 'незабываемый',         'It was an unforgettable experience.'),
         ],
@@ -743,7 +743,7 @@ export const CURRICULUM = [
         topicHint: 'hobbies, free time activities, what you enjoy',
         newWords: [
           w('passion',       'страсть / увлечение',  'My passion is photography.'),
-          w('pursue',        'заниматься / следовать', 'I want to pursue my interest in painting.'),
+          w('take up',        'начать заниматься (хобби)', 'I took up painting last year.'),
           w('hobby',         'хобби',                'Do you have any unusual hobbies?'),
           w('collection',    'коллекция',            'I have a large collection of old books.'),
           w('creative',      'творческий',           'I enjoy creative activities like drawing.'),
@@ -763,7 +763,7 @@ export const CURRICULUM = [
           w('exhibit',       'экспонат',             'My favourite exhibit was the Roman sculpture.'),
         ],
         reviewWords: [
-          w('passion', 'увлечение'), w('pursue', 'заниматься'), w('creative', 'творческий'),
+          w('passion', 'увлечение'), w('take up', 'начать заниматься (хобби)'), w('creative', 'творческий'),
         ],
       },
       {
@@ -865,7 +865,7 @@ export const CURRICULUM = [
           w('difference',    'различие / разница',   'What is the main difference?'),
           w('advantage',     'преимущество',         'The main advantage is the price.'),
           w('disadvantage',  'недостаток',           'The biggest disadvantage is the size.'),
-          w('whereas',       'тогда как / в то время как', 'I like tea, whereas my sister prefers coffee.'),
+          w('the same as',       'такой же, как', 'My phone is the same as yours.'),
         ],
         reviewWords: [
           w('opinion', 'мнение'), w('agree', 'соглашаться'), w('suggest', 'предлагать'),
@@ -877,7 +877,7 @@ export const CURRICULUM = [
         newWords: [
           w('issue',         'проблема / вопрос',    'There\'s a small issue with my order.'),
           w('solve',         'решать (проблему)',    'How did you solve the problem?'),
-          w('approach',      'подход',               'Let\'s try a different approach.'),
+          w('way',      'способ',               'This is the best way to solve it.'),
           w('effective',     'эффективный',          'What is the most effective solution?'),
           w('deal with',     'разбираться / справляться', 'How do you deal with difficult people?'),
         ],
@@ -891,7 +891,7 @@ export const CURRICULUM = [
         newWords: [
           w('expect',        'ожидать',              'I expect things to get better soon.'),
           w('dream of',      'мечтать о',            'I\'ve always dreamed of living abroad.'),
-          w('uncertain',     'неопределённый',       'The future feels very uncertain.'),
+          w('probably',     'вероятно',       'I\'ll probably move to another city.'),
           w('eventually',    'в конечном итоге / когда-нибудь', 'I\'ll eventually learn to drive.'),
           w('optimistic',    'оптимистичный',        'I\'m quite optimistic about next year.'),
         ],
@@ -903,7 +903,7 @@ export const CURRICULUM = [
         id: 'u10l6', title: 'Reflection & Review',
         topicHint: 'looking back, progress, what you have learned',
         newWords: [
-          w('reflect on',    'размышлять / обдумывать', 'I often reflect on what I\'ve learned.'),
+          w('look back',    'оглядываться назад', 'When I look back, I see how much I\'ve learned.'),
           w('progress',      'прогресс',             'I\'ve made a lot of progress this year.'),
           w('challenge',     'вызов / сложность',    'Every new skill comes with its challenges.'),
           w('motivate',      'мотивировать',         'What motivates you to keep learning?'),
@@ -965,20 +965,4 @@ export function getPlanStats() {
     done: completed.size,
     percent: Math.round((completed.size / all.length) * 100),
   }
-}
-
-// Build the vocabulary context string to inject into the AI system prompt
-export function buildVocabContext(lesson) {
-  const newList = lesson.newWords.map(w => `"${w.word}" (${w.ru})`).join(', ')
-  const reviewList = lesson.reviewWords?.length
-    ? lesson.reviewWords.map(w => `"${w.word}"`).join(', ')
-    : null
-
-  let ctx = `\n\nTOPIC FOCUS: ${lesson.topicHint}\n\nVOCABULARY FOR THIS LESSON:\n`
-  ctx += `New words to introduce and naturally use in conversation: ${newList}.\n`
-  if (reviewList) {
-    ctx += `Also naturally weave in these review words from last lesson: ${reviewList}.\n`
-  }
-  ctx += `Use the vocabulary organically in your questions and responses — don't list or announce them.`
-  return ctx
 }

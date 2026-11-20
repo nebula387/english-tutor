@@ -5,16 +5,73 @@ const isNative = Capacitor.isNativePlatform()
 
 // ── TTS ──────────────────────────────────────────────────────────────────────
 
+// What the English voice should read. Russian explanations and translations
+// are for the eyes only (an en-US voice can't read Cyrillic), and the
+// correction line becomes a natural spoken tip.
+export function toSpeakable(text) {
+  return text
+    .split('\n')
+    .map(line => {
+      const t = line.trim()
+      if (t.startsWith('💬') || t.startsWith('💡')) return ''
+      const fix = t.match(/✏️.*→\s*(.+)$/)
+      if (fix) return `Better to say: ${fix[1].replace(/["“”]/g, '').trim()}.`
+      return t
+    })
+    .join(' ')
+    .replace(/\([^)]*[А-Яа-яЁё][^)]*\)/g, '')       // (русский перевод)
+    .replace(/[А-Яа-яЁё][А-Яа-яЁё\s,.;:!?()-]*/g, ' ') // any other Cyrillic
+    .replace(/\*+/g, '')
+    .replace(/\p{Extended_Pictographic}|️|‍/gu, '') // emoji would be read aloud ("smiling face")
+    .replace(/\s[→—–]\s/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([.,!?])/g, '$1')
+    .trim()
+}
+
+// ── Speech events (drive the avatar's lip sync) ─────────────────────────────
+// { type: 'start', text }   — `text` is exactly what the voice reads
+// { type: 'word', start, end } — char range of the word being spoken now
+// { type: 'end' }
+// Android reports words via the plugin's onRangeStart (system TTS, offline);
+// the browser via SpeechSynthesisUtterance.onboundary.
+
+const speechListeners = new Set()
+let speechSeq = 0 // ignore 'end' from an utterance that was replaced
+
+export function onSpeech(fn) {
+  speechListeners.add(fn)
+  return () => speechListeners.delete(fn)
+}
+
+function emitSpeech(e) {
+  speechListeners.forEach(fn => { try { fn(e) } catch (err) { console.warn('speech listener:', err) } })
+}
+
+let rangeListenerAdded = false
+function ensureRangeListener() {
+  if (rangeListenerAdded || !isNative) return
+  rangeListenerAdded = true
+  TextToSpeech.addListener('onRangeStart', ({ start, end }) => emitSpeech({ type: 'word', start, end }))
+    .catch(e => console.warn('TTS onRangeStart unavailable:', e))
+}
+
 export async function speak(text, onEnd) {
-  const clean = text.replace(/\*\*/g, '').replace(/✏️/g, '').replace(/[→—]/g, ',')
+  const clean = toSpeakable(text)
+  if (!clean) { onEnd?.(); return }
+  const seq = ++speechSeq
+  const finish = () => { if (seq === speechSeq) emitSpeech({ type: 'end' }) }
 
   if (isNative) {
+    ensureRangeListener()
     try {
       await TextToSpeech.stop()
+      emitSpeech({ type: 'start', text: clean })
       await TextToSpeech.speak({ text: clean, lang: 'en-US', rate: 0.82, pitch: 1.0, volume: 1.0, category: 'ambient' })
     } catch (e) {
       console.warn('TTS:', e)
     } finally {
+      finish()
       onEnd?.()
     }
     return
@@ -24,7 +81,12 @@ export async function speak(text, onEnd) {
   window.speechSynthesis.cancel()
   const utt = new SpeechSynthesisUtterance(clean)
   utt.lang = 'en-US'; utt.rate = 0.9
-  if (onEnd) utt.onend = onEnd
+  utt.onstart = () => emitSpeech({ type: 'start', text: clean })
+  utt.onboundary = (e) => {
+    if (e.name === 'word') emitSpeech({ type: 'word', start: e.charIndex, end: e.charIndex + (e.charLength || 0) })
+  }
+  utt.onend = () => { finish(); onEnd?.() }
+  utt.onerror = () => finish()
   const trySpeak = () => {
     const v = window.speechSynthesis.getVoices()
     const voice = v.find(x => x.lang === 'en-US') || v[0]
@@ -37,6 +99,8 @@ export async function speak(text, onEnd) {
 }
 
 export async function stopSpeaking() {
+  speechSeq++
+  emitSpeech({ type: 'end' })
   if (isNative) { try { await TextToSpeech.stop() } catch {} }
   else window.speechSynthesis?.cancel()
 }

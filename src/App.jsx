@@ -13,21 +13,25 @@ export default function App() {
   const [topic, setTopic] = useState(null)
   const [sessionData, setSessionData] = useState(null)
   const [curriculumLesson, setCurriculumLesson] = useState(null)
+  // Screen the lesson was opened from — "back" returns there.
+  const [lessonReturnTo, setLessonReturnTo] = useState('topic')
 
   const handleTopicSelect = (selected) => {
     setTopic(selected)
     setCurriculumLesson(null)
+    setLessonReturnTo(screen)
     setScreen('lesson')
   }
 
   const handlePlanLessonSelect = (lesson) => {
     setCurriculumLesson(lesson)
-    setTopic({ id: lesson.id, label: lesson.title, emoji: lesson.unitEmoji })
+    setTopic({ id: lesson.id, label: lesson.title, emoji: lesson.unitEmoji, prompt: lesson.topicHint })
+    setLessonReturnTo(screen)
     setScreen('lesson')
   }
 
   const handleLessonEnd = (data) => {
-    if (curriculumLesson) {
+    if (curriculumLesson && data.lessonCompleted) {
       completeLesson(curriculumLesson.id)
     }
     saveSession(data)
@@ -47,6 +51,7 @@ export default function App() {
       {screen === 'topic' && (
         <TopicSelect
           onSelect={handleTopicSelect}
+          onStartLesson={handlePlanLessonSelect}
           onProgress={() => setScreen('progress')}
           onPlan={() => setScreen('plan')}
           onSettings={() => setScreen('settings')}
@@ -63,7 +68,7 @@ export default function App() {
           topic={topic}
           curriculumLesson={curriculumLesson}
           onEnd={handleLessonEnd}
-          onBack={() => { setTopic(null); setCurriculumLesson(null); setScreen(curriculumLesson ? 'plan' : 'topic') }}
+          onBack={() => { setTopic(null); setCurriculumLesson(null); setScreen(lessonReturnTo) }}
         />
       )}
       {screen === 'summary' && (

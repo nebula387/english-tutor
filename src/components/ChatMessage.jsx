@@ -1,11 +1,17 @@
 import '../styles/ChatMessage.css'
 
+// Models sometimes add markdown we don't render — drop the asterisks.
+const noMarks = (s) => s.replace(/\*+/g, '')
+
 function renderContent(text) {
   return text.split('\n').map((line, i) => {
     if (line.trim() === '') return null
     // Correction lines get special styling
-    if (line.includes('✏️') || (line.includes('You said:') && line.includes('→'))) {
-      return <div key={i} className="inline-correction">{line}</div>
+    if (line.trim().startsWith('💬')) {
+      return <div key={i} className="inline-explain">{noMarks(line)}</div>
+    }
+    if (line.includes('✏️')) {
+      return <div key={i} className="inline-correction">{noMarks(line)}</div>
     }
     const parts = line.split(/(\*\*[^*]+\*\*)/)
     return (
@@ -13,7 +19,7 @@ function renderContent(text) {
         {parts.map((part, j) =>
           part.startsWith('**') && part.endsWith('**')
             ? <strong key={j}>{part.slice(2, -2)}</strong>
-            : <span key={j}>{part}</span>
+            : <span key={j}>{noMarks(part)}</span>
         )}
       </p>
     )

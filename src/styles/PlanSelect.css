@@ -249,7 +249,13 @@
 
 .pli-words {
   font-size: 11px;
-  color: #444466;
+  color: #5a5a80;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+  flex-shrink: 1;
 }
 
 .is-current .pli-words {

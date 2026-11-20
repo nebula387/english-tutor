@@ -1,29 +1,25 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
-import { fetchVocabulary, startLesson, sendMessage, requestSummary, transcribeAudio } from '../services/groqService'
+import { startChat, sendMessage, requestSummary, transcribeAudio } from '../services/groqService'
 import { speak, stopSpeaking, startRecording, startWebRecognition, requestMicPermission } from '../services/speechService'
-import { getLastSession } from '../services/progressService'
-import { buildVocabContext } from '../services/curriculumService'
-import VocabBlock from '../components/VocabBlock'
+import { getLastSession, getReviewMistakes } from '../services/progressService'
+import { STAGES, COMPLETE_FROM_STAGE, openingDirective, nextDirective, summaryDirective, lessonInfo } from '../services/lessonFlow'
 import ChatMessage from '../components/ChatMessage'
 import VoiceButton from '../components/VoiceButton'
+import TeacherAvatar, { replyTone } from '../components/TeacherAvatar'
+import { loadAvatarSettings, saveAvatarSettings } from '../services/avatarSettings'
 import '../styles/Lesson.css'
 
-const STOP_PHRASES = ['stop', 'finish', 'end lesson', 'end', "that's all"]
-const MIN_DIALOG_TURNS = 20
-const isSessionEnd = (t) => t.includes('🎉') || t.toLowerCase().includes('great session')
+// Whole-utterance match only, so "weekend" or "I can't stop eating" don't end the chat.
+const STOP_PHRASES = ['stop', 'finish', 'end', 'end chat', 'end lesson', "that's all", "that's all for today", 'bye', 'goodbye']
+const isStopPhrase = (t) => STOP_PHRASES.includes(t.toLowerCase().replace(/[^a-z' ]/g, '').replace(/\s+/g, ' ').trim())
 const isNative = Capacitor.isNativePlatform()
 const GRACE_MS = 2000
 
-function buildCurriculumVocabText(lesson) {
-  return lesson.newWords.map(w => `**${w.word}** — ${w.ru} — ${w.example}`).join('\n')
-}
 
 export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
-  const [phase, setPhase] = useState('vocab')
-  const [vocabText, setVocabText] = useState('')
-  const [vocabLoading, setVocabLoading] = useState(true)
+  const [showWords, setShowWords] = useState(false)
   const [messages, setMessages] = useState([])
   const [history, setHistory] = useState([])
   const [recording, setRecording] = useState(false)
@@ -35,11 +31,26 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
   const [micGranted, setMicGranted] = useState(true)
   const [lastAiText, setLastAiText] = useState('')
   const [error, setError] = useState(null)
+  const [avatar, setAvatar] = useState(loadAvatarSettings)
 
-  const vocabContext = useMemo(
-    () => curriculumLesson ? buildVocabContext(curriculumLesson) : '',
-    [curriculumLesson]
-  )
+  const toggleAvatar = () => setAvatar(a => {
+    const next = { ...a, enabled: !a.enabled }
+    saveAvatarSettings(next)
+    return next
+  })
+
+  // Structured lesson (from the course) vs free chat (topic or "Just talk").
+  const isLesson = !!curriculumLesson
+  const info = useMemo(() => isLesson ? lessonInfo(curriculumLesson) : null, [isLesson, curriculumLesson])
+  const reviewMistakes = useMemo(() => isLesson ? getReviewMistakes(3) : [], [isLesson])
+  const endDirective = isLesson ? summaryDirective(curriculumLesson) : ''
+
+  // Current lesson step. The ref is the source of truth for async handlers;
+  // the state only drives the stepper UI.
+  const [stageIdx, setStageIdx] = useState(0)
+  const stageRef = useRef({ idx: 0, turns: 0 })
+  const isLastStage = stageIdx >= STAGES.length - 1
+  const lessonCompleted = () => isLesson && stageRef.current.idx >= COMPLETE_FROM_STAGE
 
   const chatEndRef    = useRef(null)
   const recControlRef = useRef(null)
@@ -57,17 +68,6 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
   useEffect(() => { graceRef.current        = grace        }, [grace])
   useEffect(() => { transcribingRef.current = transcribing }, [transcribing])
   useEffect(() => { aiThinkingRef.current   = aiThinking   }, [aiThinking])
-
-  useEffect(() => {
-    if (curriculumLesson) {
-      setVocabText(buildCurriculumVocabText(curriculumLesson))
-      setVocabLoading(false)
-      return
-    }
-    fetchVocabulary(topic.label)
-      .then(t => { setVocabText(t); setVocabLoading(false) })
-      .catch(() => { setError('Failed to load vocabulary.'); setVocabLoading(false) })
-  }, [topic, curriculumLesson])
 
   useEffect(() => {
     // Request permission on mount; don't block the button on failure —
@@ -122,20 +122,31 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
     speak(lastAiText, () => setAiSpeaking(false))
   }, [lastAiText, aiSpeaking, aiThinking, recording, grace, transcribing])
 
+  // Commit a step computed by lessonFlow; show a divider when the step changes.
+  const applyStep = useCallback((step) => {
+    stageRef.current = { idx: step.stageIdx, turns: step.turnsInStage }
+    if (!step.changed) return
+    setStageIdx(step.stageIdx)
+    const s = STAGES[step.stageIdx]
+    setMessages(p => [...p, { role: 'stage', content: `${s.emoji} ${s.label}`, id: Date.now() + Math.random() }])
+  }, [])
+
   const handleAiReply = useCallback(async (userText) => {
-    const isStop = STOP_PHRASES.some(p => userText.toLowerCase().trim().includes(p))
-    const userTurns = history.filter(m => m.role === 'user').length
+    const isStop = isStopPhrase(userText)
+    const step = isLesson && !isStop
+      ? nextDirective(curriculumLesson, stageRef.current.idx, stageRef.current.turns, { reviewMistakes })
+      : null
     setAiThinking(true)
     aiThinkingRef.current = true
     try {
       const reply = isStop
-        ? await requestSummary(history, topic.label, vocabContext)
-        : await sendMessage(history, userText, topic.label, vocabContext, userTurns)
+        ? await requestSummary(history, topic, endDirective)
+        : await sendMessage(history, userText, topic, step?.directive || '')
+      if (step) applyStep(step)
       addMessage('assistant', reply)
       speakAndUnlock(reply)
-      const canAutoEnd = userTurns >= MIN_DIALOG_TURNS
-      if (isStop || (canAutoEnd && isSessionEnd(reply))) {
-        setTimeout(() => onEnd({ topic, history, summary: reply }), 600)
+      if (isStop) {
+        setTimeout(() => onEnd({ topic, history, summary: reply, lessonCompleted: lessonCompleted() }), 600)
       }
     } catch (e) {
       setError(`Error: ${e.message}`)
@@ -143,7 +154,32 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
       setAiThinking(false)
       aiThinkingRef.current = false
     }
-  }, [history, topic, vocabContext, addMessage, speakAndUnlock, onEnd])
+  }, [history, topic, isLesson, curriculumLesson, reviewMistakes, endDirective, applyStep, addMessage, speakAndUnlock, onEnd])
+
+  // "Next" button: skip the rest of the current step. Sent to the model as a
+  // hidden '[NEXT STEP]' turn that stays in history but isn't shown.
+  const handleNextStep = useCallback(async () => {
+    if (!isLesson || stageRef.current.idx >= STAGES.length - 1) return
+    if (aiThinkingRef.current || transcribingRef.current || recordingRef.current || graceRef.current) return
+    void stopSpeaking()
+    setAiSpeaking(false)
+    const step = nextDirective(curriculumLesson, stageRef.current.idx, stageRef.current.turns, { forceNext: true, reviewMistakes })
+    const hidden = '[NEXT STEP]'
+    setAiThinking(true)
+    aiThinkingRef.current = true
+    try {
+      const reply = await sendMessage(history, hidden, topic, step.directive)
+      applyStep(step)
+      setHistory(p => [...p, { role: 'user', content: hidden }])
+      addMessage('assistant', reply)
+      speakAndUnlock(reply)
+    } catch (e) {
+      setError(`Error: ${e.message}`)
+    } finally {
+      setAiThinking(false)
+      aiThinkingRef.current = false
+    }
+  }, [history, topic, isLesson, curriculumLesson, reviewMistakes, applyStep, addMessage, speakAndUnlock])
 
   // Finalise the recording: stop VoiceRecorder → Whisper → AI reply.
   // Stored in a ref so the grace-period timeout always calls the latest version.
@@ -252,6 +288,14 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
   }, [])
 
   const handleFinish = useCallback(async () => {
+    // Nothing said yet — just leave, no summary or saved session.
+    if (!history.some(m => m.role === 'user' && !m.content.startsWith('['))) {
+      clearGraceTimer()
+      recControlRef.current?.stop().catch(() => {})
+      void stopSpeaking()
+      onBack()
+      return
+    }
     clearGraceTimer()
     recControlRef.current?.stop().catch(() => {})
     void stopSpeaking()
@@ -264,57 +308,49 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
     setAiThinking(true)
     aiThinkingRef.current = true
     try {
-      const summary = await requestSummary(history, topic.label, vocabContext)
+      const summary = await requestSummary(history, topic, endDirective)
       addMessage('assistant', summary)
-      setTimeout(() => onEnd({ topic, history, summary }), 400)
+      setTimeout(() => onEnd({ topic, history, summary, lessonCompleted: lessonCompleted() }), 400)
     } catch {
       setError('Failed to get summary.')
       setAiThinking(false)
       aiThinkingRef.current = false
     }
-  }, [history, topic, vocabContext, addMessage, onEnd])
+  }, [history, topic, endDirective, addMessage, onEnd, onBack])
 
-  const startChat = useCallback(async () => {
-    setPhase('chat')
+  // Open the chat straight away — no vocabulary screen in between.
+  const startedRef = useRef(false)
+  useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
     setAiThinking(true)
     aiThinkingRef.current = true
-    try {
-      const prev = getLastSession(topic.id)
-      const firstQ = await startLesson(topic.label, prev?.summary || null, vocabContext)
-      setMessages([{ role: 'assistant', content: firstQ, id: Date.now() }])
-      setHistory([{ role: 'assistant', content: firstQ }])
-      speakAndUnlock(firstQ)
-    } catch (e) {
-      setError(`Failed to start lesson: ${e.message}`)
-    } finally {
-      setAiThinking(false)
-      aiThinkingRef.current = false
-    }
-  }, [topic, vocabContext, speakAndUnlock])
+    const prev = getLastSession(topic.id)
+    const directive = isLesson ? openingDirective(curriculumLesson, reviewMistakes) : ''
+    startChat(topic, prev?.summary || null, directive)
+      .then(firstQ => {
+        const first = { role: 'assistant', content: firstQ, id: Date.now() }
+        setMessages(isLesson
+          ? [{ role: 'stage', content: `${STAGES[0].emoji} ${STAGES[0].label}`, id: Date.now() - 1 }, first]
+          : [first])
+        setHistory([{ role: 'assistant', content: firstQ }])
+        speakAndUnlock(firstQ)
+      })
+      .catch(e => setError(`Failed to start chat: ${e.message}`))
+      .finally(() => {
+        setAiThinking(false)
+        aiThinkingRef.current = false
+      })
+  }, [topic, isLesson, curriculumLesson, reviewMistakes, speakAndUnlock])
 
-  // ── Vocab phase ───────────────────────────────────────────────────────────
-  if (phase === 'vocab') {
-    return (
-      <div className="lesson-vocab-screen">
-        <div className="lesson-top-bar">
-          <button className="back-btn" onClick={onBack}>←</button>
-          <span className="topic-badge">{topic.emoji} {topic.label}</span>
-        </div>
-        <VocabBlock
-          loading={vocabLoading}
-          text={vocabText}
-          error={error}
-          onStart={startChat}
-          subtitle={curriculumLesson ? `${curriculumLesson.unitEmoji} ${curriculumLesson.unitTitle} · Lesson ${curriculumLesson.id.replace(/u\d+l/, '')}` : null}
-        />
-      </div>
-    )
-  }
-
-  // ── Chat phase ────────────────────────────────────────────────────────────
+  // ── Chat ────────────────────────────────────────────────────────────
   // Disabled only while API call is running or audio is being transcribed.
   // aiSpeaking is intentionally excluded: pressing mic interrupts AI.
   const micDisabled = aiThinking || transcribing
+
+  let avatarMood = 'idle'
+  if (recording || grace) avatarMood = 'listening'
+  else if (aiThinking || transcribing) avatarMood = 'thinking'
 
   let statusMode = 'ready'
   if (transcribing)    statusMode = 'transcribing'
@@ -335,16 +371,85 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
   return (
     <div className="lesson-chat-screen">
       <div className="lesson-top-bar">
+        <button className="back-btn" onClick={onBack}>←</button>
         <span className="topic-badge">{topic.emoji} {topic.label}</span>
+        {isLesson && (
+          <button
+            className={`words-btn ${showWords ? 'is-active' : ''}`}
+            onClick={() => setShowWords(v => !v)}
+          >
+            💡
+          </button>
+        )}
+        <button
+          className={`avatar-btn ${avatar.enabled ? 'is-active' : ''}`}
+          onClick={toggleAvatar}
+          aria-label="Show or hide the teacher"
+        >
+          🧑‍🏫
+        </button>
         <button className="end-btn" onClick={handleFinish} disabled={aiThinking}>
           Finish
         </button>
       </div>
 
+      {isLesson && (
+        <div className="stepper">
+          <div className="stepper-steps">
+            {STAGES.map((s, i) => (
+              <div
+                key={s.id}
+                className={`stepper-step ${i < stageIdx ? 'is-done' : ''} ${i === stageIdx ? 'is-current' : ''}`}
+                title={s.label}
+              >
+                <span className="stepper-emoji">{s.emoji}</span>
+                {i === stageIdx && <span className="stepper-label">{s.label}</span>}
+              </div>
+            ))}
+          </div>
+          {!isLastStage && (
+            <button
+              className="stepper-next"
+              onClick={handleNextStep}
+              disabled={aiThinking || transcribing || recording || grace}
+            >
+              Next →
+            </button>
+          )}
+        </div>
+      )}
+
+      {isLesson && showWords && (
+        <div className="words-panel">
+          {info.grammar && (
+            <div className="words-panel-grammar">
+              🧩 <strong>{info.grammar.title}</strong> — {info.grammar.ru}
+              <div className="words-panel-example">{info.grammar.example}</div>
+            </div>
+          )}
+          {info.words.map(w => (
+            <div key={w.word} className="words-panel-item">
+              📖 <strong>{w.word}</strong> — {w.ru}
+              <div className="words-panel-example">{w.example}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {avatar.enabled && (
+        <TeacherAvatar
+          modelName={avatar.model}
+          mood={avatarMood}
+          tone={replyTone(lastAiText)}
+          replyKey={lastAiText || null}
+        />
+      )}
+
       <div className="chat-area">
-        {messages.map(msg => (
-          <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
-        ))}
+        {messages.map(msg => msg.role === 'stage'
+          ? <div key={msg.id} className="stage-divider">{msg.content}</div>
+          : <ChatMessage key={msg.id} role={msg.role} content={msg.content} />
+        )}
         {interimText && (
           <div className="interim-bubble">
             <span className="interim-dot" />
@@ -400,7 +505,11 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
           <div className="footer-spacer" />
         </div>
 
-        <p className="stop-hint">Hold to speak · Say "stop" or tap Finish to end</p>
+        <p className="stop-hint">
+          {isLesson
+            ? 'Ask "why?" anytime · Next skips a step · Finish for feedback'
+            : 'Talk as long as you like · Tap Finish for feedback'}
+        </p>
       </div>
     </div>
   )

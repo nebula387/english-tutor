@@ -9,12 +9,26 @@ function persist(data) {
   localStorage.setItem(KEY, JSON.stringify(data))
 }
 
+// Each correction is the ✏️ line, plus the 💬 explanation line right after it
+// (joined with a newline) when the AI gave one.
 function extractCorrections(text) {
   if (!text) return []
-  return text.split('\n')
-    .filter(l => l.includes('✏️'))
-    .map(l => l.trim())
-    .filter(Boolean)
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean)
+  const out = []
+  lines.forEach((l, i) => {
+    if (!l.includes('✏️')) return
+    const next = lines[i + 1]
+    out.push(next?.startsWith('💬') ? `${l}\n${next}` : l)
+  })
+  return out
+}
+
+// Recent mistakes (✏️ part only) for the warm-up review in the next lesson.
+export function getReviewMistakes(limit = 3) {
+  return load().sessions
+    .flatMap(s => s.corrections)
+    .map(c => c.split('\n')[0].replace('✏️', '').trim())
+    .slice(0, limit)
 }
 
 export function relativeDate(iso) {
@@ -36,7 +50,7 @@ export function saveSession({ topic, history, summary }) {
     topicLabel: topic.label,
     topicEmoji: topic.emoji,
     summary: summary || '',
-    userTurns: (history || []).filter(m => m.role === 'user').length,
+    userTurns: (history || []).filter(m => m.role === 'user' && !m.content.startsWith('[')).length,
     corrections: extractCorrections(summary),
   }
   data.sessions = [entry, ...data.sessions].slice(0, 200)
