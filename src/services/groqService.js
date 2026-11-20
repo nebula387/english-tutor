@@ -122,11 +122,21 @@ async function callGroq(messages, { temperature = 0.8, max_tokens = 500 } = {}) 
     } else if (status >= 500) {
       unavailableUntil[model.id] = Date.now() + 30_000
       lastError = new Error('The AI server is having problems. Try again in a moment.')
+    } else if (status === 403) {
+      // Same for every model — no point trying the rest.
+      throw new Error(accessDeniedMessage(detail))
     } else {
       lastError = new Error(`Groq ${status}: ${detail || response.statusText}`)
     }
   }
   throw lastError
+}
+
+// Groq answers 403 to requests from unsupported countries (and for blocked
+// keys/organisations). The key itself is fine in that case — a 401 means a bad key.
+function accessDeniedMessage(detail) {
+  return `Groq refused access (403)${detail ? `: ${detail}` : ''}. ` +
+    'Usually this means Groq is not available in your region — try a VPN on the phone.'
 }
 
 const recent = (history, limit) => history.slice(-limit)
@@ -194,7 +204,13 @@ export async function transcribeAudio(base64Audio, mimeType) {
     headers: { 'Authorization': `Bearer ${apiKey}` },
     body: formData,
   })
-  if (!response.ok) throw new Error(`Whisper error ${response.status}`)
+  if (!response.ok) {
+    let detail = ''
+    try { detail = (await response.json()).error?.message || '' } catch {}
+    if (response.status === 403) throw new Error(accessDeniedMessage(detail))
+    if (response.status === 401) throw new Error('Groq API key is invalid (check VITE_GROQ_API_KEY).')
+    throw new Error(`Speech recognition error ${response.status}${detail ? `: ${detail}` : ''}`)
+  }
   const data = await response.json()
   return data.text?.trim() || ''
 }

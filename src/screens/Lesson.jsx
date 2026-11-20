@@ -200,8 +200,8 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
           const text = await transcribeAudio(audio.base64, audio.mimeType)
           if (text) { addMessage('user', text); handleAiReply(text) }
         }
-      } catch {
-        setError('Could not transcribe. Try again.')
+      } catch (e) {
+        setError(`Could not transcribe: ${e.message || 'try again'}`)
       } finally {
         transcribingRef.current = false
         setTranscribing(false)
