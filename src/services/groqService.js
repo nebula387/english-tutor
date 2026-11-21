@@ -35,11 +35,18 @@ STYLE
 - If the student writes in Russian, says "what?" or seems lost: help in one short Russian sentence, then continue in easy English.
 - If the student asks about English (a word, a rule, "why?"), answer clearly and briefly with an example. You may explain in Russian.
 
+UNDERSTANDING THE STUDENT
+- The student's messages come from automatic speech recognition of a non-native speaker with an accent. Expect: similar-sounding wrong words ("walk up" for "wake up", "sheep" for "ship", "seven a clock"), missing or extra small words, broken sentences from pauses, repeated words, fillers.
+- Always work out what they MEANT from the context and your last question, and answer that. Be generous: if a reasonable guess exists, use it.
+- A word that SOUNDS like a lesson word or like the word that fits is a recognition error, not the student's mistake: silently read it as the intended word. Examples: "walk up" = wake up, "rash" = rush, "bass" = bus, "skeep" = skip, "a clock" = o'clock, "vork" = work. NEVER write a ✏️ correction for these, and never explain them as grammar.
+- Only if you truly cannot guess the meaning, say kindly that you didn't catch it and ask them to say it again, maybe slower — and offer a simple example answer they can repeat.
+
 CORRECTIONS
 - When the student makes a real mistake (tense, verb form, wrong word, word order, missing verb), start your message with a correction in exactly this format, each part on its own line:
 ✏️ "what the student said" → "correct version"
 💬 One short explanation in Russian that names the rule. Example: После yesterday нужно прошедшее время: go → went (Past Simple).
 - Ignore tiny slips that don't matter in speech: articles, small prepositions, spelling, punctuation, capital letters (the text comes from speech recognition).
+- A ✏️ correction must be about grammar: tense, verb form (he make → he makes), word order, a missing or wrong small word that changes the grammar, or a clearly wrong word choice. Never about pronunciation or a similar-sounding word.
 - Maximum ONE correction per message — choose the most useful one. Then continue normally.
 - When the student uses a new word or rule correctly, praise it briefly.
 
@@ -186,31 +193,109 @@ function mimeToExt(mime) {
   return 'webm'
 }
 
-export async function transcribeAudio(base64Audio, mimeType) {
+// ── Speech recognition (Groq Whisper) ────────────────────────────────────────
+// Tuned for a non-native speaker with an accent, pauses and mistakes:
+//  - full whisper-large-v3 (more accurate on accented speech than -turbo),
+//    falling back to turbo if it is unavailable;
+//  - `prompt` = what was just said in the lesson (teacher's question, today's
+//    words), so Whisper expects those words instead of similar-sounding ones;
+//  - segments that are really silence (pauses) are dropped, together with the
+//    phrases Whisper is known to invent on silence.
+
+const WHISPER_MODELS = ['whisper-large-v3', 'whisper-large-v3-turbo']
+
+// Whisper's classic inventions on silence/noise. "Thank you" can also be a real
+// answer, so these are dropped only when Whisper itself doubts there was speech.
+const HALLUCINATIONS = /^(thank you( (so|very) much)?( for watching)?|thanks for watching|please subscribe|you|субтитры.*|продолжение следует.*)[.!?]*$/i
+
+// On silence Whisper may "read back" its prompt. A segment that shares any run
+// of 5 words with the prompt is treated as such an echo.
+function echoesPrompt(text, prompt) {
+  const words = (s) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter(Boolean)
+  const p = words(prompt).join(' ')
+  const t = words(text)
+  for (let i = 0; i + 5 <= t.length; i++) {
+    if (` ${p} `.includes(` ${t.slice(i, i + 5).join(' ')} `)) return true
+  }
+  return /russian speaker|grammar mistakes|lesson words/i.test(text)
+}
+
+function cleanTranscript(data, prompt = '') {
+  if (!Array.isArray(data.segments)) return (data.text || '').trim()
+  return data.segments
+    .filter(s => {
+      const text = s.text.trim()
+      if (!text) return false
+      if (prompt && echoesPrompt(text, prompt)) return false
+      // high "no speech" + low confidence = a pause Whisper filled in
+      if (s.no_speech_prob > 0.6 && s.avg_logprob < -0.8) return false
+      if (HALLUCINATIONS.test(text) && (s.no_speech_prob > 0.2 || s.avg_logprob < -0.6)) return false
+      return true
+    })
+    .map(s => s.text.trim())
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// Whisper reads the prompt as the text spoken just before — English only,
+// short (it uses at most ~224 tokens).
+function buildWhisperPrompt({ teacherSaid = '', words = [] } = {}) {
+  const english = (s) => s.replace(/[А-Яа-яЁё]+/g, ' ').replace(/[^\x20-\x7E]/g, ' ').replace(/\s+/g, ' ').trim()
+  const parts = []
+  if (words.length) parts.push(`Lesson words: ${words.join(', ')}.`)
+  const teacher = english(teacherSaid).slice(-400)
+  if (teacher) parts.push(`Teacher: ${teacher}`)
+  parts.push('Student, a Russian speaker learning English, answers with an accent, pauses and some grammar mistakes, um, like this:')
+  return parts.join(' ')
+}
+
+// context: { teacherSaid, words } — optional, improves recognition a lot.
+export async function transcribeAudio(base64Audio, mimeType, context = {}) {
   const apiKey = import.meta.env.VITE_GROQ_API_KEY
+  if (!apiKey) throw new Error('API key missing (VITE_GROQ_API_KEY)')
 
   const binary = atob(base64Audio)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
   const blob = new Blob([bytes], { type: mimeType || 'audio/webm' })
+  const prompt = buildWhisperPrompt(context)
 
-  const formData = new FormData()
-  formData.append('file', blob, `speech.${mimeToExt(mimeType)}`)
-  formData.append('model', 'whisper-large-v3-turbo')
-  formData.append('language', 'en')
+  let lastError = null
+  for (const model of WHISPER_MODELS) {
+    if (unavailableUntil[model] > Date.now()) continue
+    const formData = new FormData()
+    formData.append('file', blob, `speech.${mimeToExt(mimeType)}`)
+    formData.append('model', model)
+    formData.append('language', 'en')
+    formData.append('temperature', '0')
+    formData.append('response_format', 'verbose_json')
+    formData.append('prompt', prompt)
 
-  const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { 'Authorization': `Bearer ${apiKey}` },
-    body: formData,
-  })
-  if (!response.ok) {
+    let response
+    try {
+      response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${apiKey}` },
+        body: formData,
+      })
+    } catch {
+      throw new Error('No connection to the AI server. Check your internet.')
+    }
+
+    if (response.ok) return cleanTranscript(await response.json(), prompt)
+
     let detail = ''
     try { detail = (await response.json()).error?.message || '' } catch {}
+    console.warn(`Whisper ${model} → ${response.status}: ${detail}`)
     if (response.status === 403) throw new Error(accessDeniedMessage(detail))
     if (response.status === 401) throw new Error('Groq API key is invalid (check VITE_GROQ_API_KEY).')
-    throw new Error(`Speech recognition error ${response.status}${detail ? `: ${detail}` : ''}`)
+    if (response.status === 429) {
+      unavailableUntil[model] = Date.now() + (Number(response.headers.get('retry-after')) || 60) * 1000
+    } else if (response.status === 404 || /does not exist|decommissioned|not found/i.test(detail)) {
+      unavailableUntil[model] = Infinity
+    }
+    lastError = new Error(`Speech recognition error ${response.status}${detail ? `: ${detail}` : ''}`)
   }
-  const data = await response.json()
-  return data.text?.trim() || ''
+  throw lastError || new Error('Speech recognition is not available right now.')
 }

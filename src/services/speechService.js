@@ -124,28 +124,108 @@ export async function requestMicPermission() {
 // and desktop browser. No Capacitor plugin required.
 // Returns { stop() → Promise<{ base64, mimeType }> }
 
+// Speech-friendly capture. Echo cancellation is off on purpose: the teacher's
+// voice is stopped before recording anyway, and on Android it switches audio to
+// "call mode" (quieter, different routing for the teacher's voice).
+const MIC_CONSTRAINTS = {
+  audio: {
+    channelCount: 1,
+    echoCancellation: false,
+    noiseSuppression: true,
+    autoGainControl: true, // quiet or far-from-phone speech gets louder
+  },
+}
+
+// A "warm" microphone kept open while the lesson screen is shown. Opening the
+// mic takes ~0.3–0.5 s on Android, and without this the first words of every
+// answer were cut off. Nothing is recorded or sent until the mic button is held.
+let warmStream = null
+
+export async function openMic() {
+  if (warmStream?.active) return warmStream
+  warmStream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
+  return warmStream
+}
+
+export function closeMic() {
+  warmStream?.getTracks().forEach(t => t.stop())
+  warmStream = null
+  try { voiceMeter?.ctx.close() } catch {}
+  voiceMeter = null
+}
+
+// ── Voice activity meter ─────────────────────────────────────────────────────
+// Measures how long the recording actually contained voice. Clips with no
+// speech (accidental tap, silence) are not sent to Whisper at all: on silence
+// Whisper invents text (e.g. repeats its prompt).
+const VOICE_RMS = 0.012   // above the noise floor after auto-gain
+const FRAME_MS = 50
+let voiceMeter = null     // { ctx, analyser, stream }
+
+function getVoiceMeter(stream) {
+  if (voiceMeter?.stream === stream) return voiceMeter
+  try { voiceMeter?.ctx.close() } catch {}
+  const Ctx = window.AudioContext || window.webkitAudioContext
+  if (!Ctx) return (voiceMeter = null)
+  const ctx = new Ctx()
+  const analyser = ctx.createAnalyser()
+  analyser.fftSize = 1024
+  ctx.createMediaStreamSource(stream).connect(analyser)
+  return (voiceMeter = { ctx, analyser, stream })
+}
+
+function startVoiceMeasure(stream) {
+  let meter
+  try { meter = getVoiceMeter(stream) } catch { meter = null }
+  if (!meter) return () => null
+  meter.ctx.resume?.().catch(() => {})
+  const buf = new Float32Array(meter.analyser.fftSize)
+  let voiceFrames = 0
+  const timer = setInterval(() => {
+    meter.analyser.getFloatTimeDomainData(buf)
+    let sum = 0
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
+    if (Math.sqrt(sum / buf.length) > VOICE_RMS) voiceFrames++
+  }, FRAME_MS)
+  // → milliseconds of voice; null if the meter never ran (then don't gate)
+  return () => {
+    clearInterval(timer)
+    return meter.ctx.state === 'running' ? voiceFrames * FRAME_MS : null
+  }
+}
+
 export async function startRecording() {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+  const isWarm = !!warmStream?.active
+  const stream = isWarm ? warmStream : await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
+  const stopMeasure = startVoiceMeasure(stream)
 
   const mimeType =
     ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']
       .find(t => MediaRecorder.isTypeSupported(t)) || ''
 
-  const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : {})
+  const options = { audioBitsPerSecond: 64000 } // clearer than the default for speech
+  if (mimeType) options.mimeType = mimeType
+  const recorder = new MediaRecorder(stream, options)
   const chunks = []
   recorder.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data) }
   recorder.start(200)  // flush every 200 ms so stop() has data immediately
 
   return {
+    // → { base64, mimeType, voiceMs } — voiceMs: ms of detected voice, or null if unknown
     stop: () => new Promise((resolve, reject) => {
       recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop())
+        const voiceMs = stopMeasure()
+        if (!isWarm) {
+          stream.getTracks().forEach(t => t.stop())
+          if (voiceMeter?.stream === stream) { try { voiceMeter.ctx.close() } catch {} voiceMeter = null }
+        }
         const blob = new Blob(chunks, { type: recorder.mimeType || mimeType })
         const reader = new FileReader()
         reader.onloadend = () => {
           resolve({
             base64: reader.result?.split(',')[1] ?? '',
             mimeType: recorder.mimeType || mimeType || 'audio/webm',
+            voiceMs,
           })
         }
         reader.onerror = reject

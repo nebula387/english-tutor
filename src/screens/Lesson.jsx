@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { App } from '@capacitor/app'
 import { startChat, sendMessage, requestSummary, transcribeAudio } from '../services/groqService'
-import { speak, stopSpeaking, startRecording, startWebRecognition, requestMicPermission } from '../services/speechService'
+import { speak, stopSpeaking, startRecording, startWebRecognition, requestMicPermission, openMic, closeMic } from '../services/speechService'
 import { getLastSession, getReviewMistakes } from '../services/progressService'
 import { STAGES, COMPLETE_FROM_STAGE, openingDirective, nextDirective, summaryDirective, lessonInfo } from '../services/lessonFlow'
 import ChatMessage from '../components/ChatMessage'
@@ -16,6 +16,7 @@ const STOP_PHRASES = ['stop', 'finish', 'end', 'end chat', 'end lesson', "that's
 const isStopPhrase = (t) => STOP_PHRASES.includes(t.toLowerCase().replace(/[^a-z' ]/g, '').replace(/\s+/g, ' ').trim())
 const isNative = Capacitor.isNativePlatform()
 const GRACE_MS = 2000
+const MIN_VOICE_MS = 250 // less voice than this in a recording = nothing was said
 
 
 export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
@@ -70,10 +71,25 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
   useEffect(() => { aiThinkingRef.current   = aiThinking   }, [aiThinking])
 
   useEffect(() => {
-    // Request permission on mount; don't block the button on failure —
-    // startRecording() will surface any real error when the user presses.
-    requestMicPermission().then(ok => setMicGranted(ok))
+    // Don't block the button on failure — startRecording() will surface any
+    // real error when the user presses.
+    if (!isNative) {
+      requestMicPermission().then(ok => setMicGranted(ok))
+      return
+    }
+    // On the phone keep the mic open for the whole lesson, so recording starts
+    // instantly and the first words aren't cut off (see speechService.openMic).
+    openMic().then(() => setMicGranted(true)).catch(() => setMicGranted(false))
+    return () => closeMic()
   }, [])
+
+  // What Whisper gets as context: the teacher's last line and today's words.
+  const lastAiTextRef = useRef('')
+  useEffect(() => { lastAiTextRef.current = lastAiText }, [lastAiText])
+  const lessonWords = useMemo(
+    () => curriculumLesson ? curriculumLesson.newWords.map(w => w.word) : [],
+    [curriculumLesson]
+  )
 
   useEffect(() => {
     if (!isNative) return
@@ -196,9 +212,16 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
       try {
         const audio = await recControlRef.current?.stop()
         recControlRef.current = null
-        if (audio?.base64) {
-          const text = await transcribeAudio(audio.base64, audio.mimeType)
+        const notHeard = "I didn't catch that — hold the mic, speak, and release when you finish."
+        if (audio?.base64 && audio.voiceMs !== null && audio.voiceMs < MIN_VOICE_MS) {
+          setError(notHeard) // only silence — don't let Whisper invent text
+        } else if (audio?.base64) {
+          const text = await transcribeAudio(audio.base64, audio.mimeType, {
+            teacherSaid: lastAiTextRef.current,
+            words: lessonWords,
+          })
           if (text) { addMessage('user', text); handleAiReply(text) }
+          else setError(notHeard)
         }
       } catch (e) {
         setError(`Could not transcribe: ${e.message || 'try again'}`)
@@ -212,7 +235,7 @@ export default function Lesson({ topic, onEnd, onBack, curriculumLesson }) {
       recControlRef.current = null
       setInterimText('')
     }
-  }, [addMessage, handleAiReply])
+  }, [addMessage, handleAiReply, lessonWords])
 
   const stopAndTranscribeRef = useRef(stopAndTranscribe)
   useEffect(() => { stopAndTranscribeRef.current = stopAndTranscribe }, [stopAndTranscribe])
