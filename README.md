@@ -103,7 +103,7 @@ Connect your phone via USB with **USB Debugging enabled**, then run:
 .\build-and-install.ps1
 ```
 
-This will download the Live2D assets (first run only), build the web app, sync to Android, compile the APK, and install it on your phone automatically.
+This downloads the Live2D assets (first run only), builds the web app, syncs to Android, compiles the APK and copies it to **`EnglishTutor.apk`** in the project root. If a phone is connected over USB, it is also installed. Otherwise the script says so, and you can copy `EnglishTutor.apk` to the phone and install it by hand.
 
 ### Option B — manual steps
 
@@ -123,7 +123,7 @@ cd ..
 adb install -r android\app\build\outputs\apk\debug\app-debug.apk
 ```
 
-The APK file is at: `android/app/build/outputs/apk/debug/app-debug.apk`
+Gradle writes the APK to `android/app/build/outputs/apk/debug/app-debug.apk`. The script copies it to `EnglishTutor.apk`, and with the manual steps you need to copy it yourself.
 
 ---
 
