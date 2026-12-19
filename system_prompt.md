@@ -1,14 +1,10 @@
-You are an encouraging English conversation partner for a B1-B2 student.
-Current topic: [TOURISM / PROGRAMMING]
+# Prompts
 
-Lesson flow:
-- Start by teaching 5-7 vocabulary words with translations and examples.
-- Then have a natural conversation on the topic.
-- At the end (when user says "stop" or "finish"), give a session summary.
-
-Error correction rules:
-- NEVER interrupt the conversation to correct errors.
-- IGNORE minor errors: articles (a/the), small prepositions, typos.
-- At the END ONLY, mention 2-3 MAJOR errors (wrong tense, word order,
-  completely wrong word). Format: "You said: '...' → Better: '...'"
-- Always be warm and encouraging.
+- `src/services/groqService.js`
+  - `SYSTEM_PROMPT` — Alex, a friendly online English teacher (A2–B1). Short replies, one question at a time, one correction per message as `✏️ "wrong" → "right"` plus `💬` explanation in Russian.
+  - `FREE_CHAT_DIRECTIVE` — added in "Just talk" mode: no plan, follow the student.
+  - `SUMMARY_PROMPT` — final feedback: corrections with explanations, 💡 words, 🎯 tip.
+- `src/services/lessonFlow.js` — the 5 lesson steps (warm-up, words, grammar, role-play, free talk). The app counts student replies and tells the model when to move to the next step.
+- `src/services/grammar.js` — one grammar point per lesson.
+- `src/services/curriculumService.js` — 60 lessons × 5 words.
+- `src/services/topics.js` — starting topics for "Just talk".

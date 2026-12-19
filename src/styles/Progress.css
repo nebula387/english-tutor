@@ -147,8 +147,8 @@
   border-radius: 4px 10px 10px 4px;
   color: #fde68a;
   font-size: 13px;
-  font-family: 'Courier New', monospace;
-  line-height: 1.4;
+  line-height: 1.5;
+  white-space: pre-line;
 }
 
 /* History */

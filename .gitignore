@@ -5,3 +5,4 @@ dist/
 android/
 *.local
 *.apk
+public/live2d/

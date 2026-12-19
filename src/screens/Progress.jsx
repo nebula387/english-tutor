@@ -28,7 +28,7 @@ export default function Progress({ onBack }) {
         <div className="prog-stat-row">
           <div className="prog-stat-card prog-stat--sessions">
             <span className="prog-stat-num">{totalSessions}</span>
-            <span className="prog-stat-label">Lessons</span>
+            <span className="prog-stat-label">Chats</span>
           </div>
           <div className="prog-stat-card prog-stat--streak">
             <span className="prog-stat-num">{streak} 🔥</span>
@@ -51,7 +51,7 @@ export default function Progress({ onBack }) {
                   <div className="prog-topic-info">
                     <span className="prog-topic-name">{t.label}</span>
                     <span className="prog-topic-meta">
-                      {t.count} {t.count === 1 ? 'lesson' : 'lessons'}
+                      {t.count} {t.count === 1 ? 'chat' : 'chats'}
                       {t.lastDate && ` · ${relativeDate(t.lastDate)}`}
                     </span>
                   </div>
@@ -103,7 +103,7 @@ export default function Progress({ onBack }) {
         {totalSessions === 0 && (
           <div className="prog-empty">
             <div className="prog-empty-icon">📚</div>
-            <p>Complete your first lesson to see progress here.</p>
+            <p>Have your first chat to see progress here.</p>
           </div>
         )}
 

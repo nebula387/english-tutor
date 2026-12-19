@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { CURRICULUM, getCurrentLesson, getCompletedLessons, getPlanStats } from '../services/curriculumService'
+import { getGrammar } from '../services/grammar'
 import '../styles/PlanSelect.css'
 
 export default function PlanSelect({ onBack, onStartLesson }) {
@@ -11,7 +12,7 @@ export default function PlanSelect({ onBack, onStartLesson }) {
     <div className="plan-screen">
       <div className="plan-top-bar">
         <button className="back-btn" onClick={onBack}>←</button>
-        <span className="plan-screen-title">Learning Plan</span>
+        <span className="plan-screen-title">All lessons</span>
         <div style={{ width: 40 }} />
       </div>
 
@@ -20,7 +21,7 @@ export default function PlanSelect({ onBack, onStartLesson }) {
         <div className="plan-progress-header">
           <div className="plan-progress-label">
             <span className="plan-done-num">{stats.done}</span>
-            <span className="plan-total-label"> / {stats.total} lessons complete</span>
+            <span className="plan-total-label"> / {stats.total} lessons done</span>
           </div>
           <div className="plan-bar-track">
             <div className="plan-bar-fill" style={{ width: `${stats.percent}%` }} />
@@ -30,7 +31,7 @@ export default function PlanSelect({ onBack, onStartLesson }) {
 
         {currentLesson ? (
           <button className="plan-continue-card" onClick={() => onStartLesson(currentLesson)}>
-            <div className="continue-tag">▶ Continue Learning</div>
+            <div className="continue-tag">▶ Next lesson · or pick any lesson below</div>
             <div className="continue-unit-row">
               <span className="continue-unit-emoji">{currentLesson.unitEmoji}</span>
               <span className="continue-unit-name">{currentLesson.unitTitle}</span>
@@ -42,7 +43,7 @@ export default function PlanSelect({ onBack, onStartLesson }) {
           </button>
         ) : (
           <div className="plan-complete-banner">
-            🎉 You've completed the full curriculum!
+            🎉 You've finished the course! Pick any lesson to repeat it.
           </div>
         )}
 
@@ -60,19 +61,18 @@ export default function PlanSelect({ onBack, onStartLesson }) {
                 {unit.lessons.map((lesson, idx) => {
                   const isDone = completed.has(lesson.id)
                   const isCurrent = lesson.id === currentLesson?.id
-                  const isLocked = !isDone && !isCurrent
-                  const lessonWithUnit = { ...lesson, unitId: unit.id, unitTitle: unit.title, unitEmoji: unit.emoji }
+                                    const lessonWithUnit = { ...lesson, unitId: unit.id, unitTitle: unit.title, unitEmoji: unit.emoji }
                   return (
                     <button
                       key={lesson.id}
-                      className={`plan-lesson-item ${isDone ? 'is-done' : ''} ${isCurrent ? 'is-current' : ''} ${isLocked ? 'is-locked' : ''}`}
-                      onClick={() => !isLocked && onStartLesson(lessonWithUnit)}
+                      className={`plan-lesson-item ${isDone ? 'is-done' : ''} ${isCurrent ? 'is-current' : ''}`}
+                      onClick={() => onStartLesson(lessonWithUnit)}
                     >
                       <span className="pli-num">
                         {isDone ? '✓' : idx + 1}
                       </span>
                       <span className="pli-title">{lesson.title}</span>
-                      <span className="pli-words">{lesson.newWords.length}w</span>
+                      <span className="pli-words">{getGrammar(lesson.id)?.title}</span>
                     </button>
                   )
                 })}

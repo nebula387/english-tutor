@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { loadNotifSettings, saveAndSchedule } from '../services/notificationService'
+import { AVATARS, loadAvatarSettings, saveAvatarSettings } from '../services/avatarSettings'
 import '../styles/Settings.css'
 
 const FREQ_OPTIONS = [
@@ -15,6 +16,14 @@ export default function Settings({ onBack }) {
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(null)
+  const [avatar, setAvatar] = useState(loadAvatarSettings)
+
+  // Teacher settings apply immediately (the Save button is for reminders).
+  const updateAvatar = (patch) => setAvatar(a => {
+    const next = { ...a, ...patch }
+    saveAvatarSettings(next)
+    return next
+  })
 
   const isNative = Capacitor.isNativePlatform()
 
@@ -44,6 +53,43 @@ export default function Settings({ onBack }) {
       </div>
 
       <div className="settings-content">
+        <div className="settings-section">
+          <span className="settings-section-label">Teacher</span>
+
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <span className="settings-row-title">Animated teacher</span>
+              <span className="settings-row-sub">Live2D avatar that talks with lip sync</span>
+            </div>
+            <button
+              className={`toggle-btn${avatar.enabled ? ' toggle-btn--on' : ''}`}
+              onClick={() => updateAvatar({ enabled: !avatar.enabled })}
+            >
+              <div className="toggle-thumb" />
+            </button>
+          </div>
+
+          {avatar.enabled && (
+            <>
+              <div className="settings-divider" />
+              <div className="settings-freq">
+                <span className="settings-row-title">Look</span>
+                <div className="freq-options">
+                  {Object.entries(AVATARS).map(([id, a]) => (
+                    <button
+                      key={id}
+                      className={`freq-btn${avatar.model === id ? ' freq-btn--active' : ''}`}
+                      onClick={() => updateAvatar({ model: id })}
+                    >
+                      {a.emoji} {a.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
         <div className="settings-section">
           <span className="settings-section-label">Reminders</span>
 
